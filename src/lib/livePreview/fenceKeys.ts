@@ -89,7 +89,7 @@ export function deleteFencedBlock(view: EditorView, block: FencedBlock): void {
 }
 
 /** Try both sides: with the cursor on a fence boundary, a single side may resolve to a sibling node outside the block */
-function fenceAt(state: EditorState, pos: number): FencedBlock | null {
+export function fenceAt(state: EditorState, pos: number): FencedBlock | null {
   return fencedCodeAt(state, pos, -1) ?? fencedCodeAt(state, pos, 1);
 }
 

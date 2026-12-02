@@ -36,6 +36,25 @@ export interface ChangelogEntry {
 /** Newest first */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.10.2",
+    date: "2026-12-02",
+    title: "修复代码块在文末时光标出不来",
+    items: [
+      {
+        kind: "fixed",
+        text: "代码块是文档最后一块内容时，按 ↓ 或点击代码块下方空白处，会在下面新起一行，不再被困在代码块里；没写结尾 ``` 的代码块会自动补上",
+      },
+      {
+        kind: "new",
+        text: "在代码块里按 ⌘/Ctrl+Enter 可以直接跳出代码块，到它下面的一行继续写",
+      },
+      {
+        kind: "improved",
+        text: "输入 ``` 加语言名后按回车，会自动补好结尾的 ```，光标停在代码块里",
+      },
+    ],
+  },
+  {
     version: "0.10.1",
     date: "2026-11-23",
     title: "修复表格较多的文档里点不准光标",

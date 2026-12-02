@@ -29,6 +29,7 @@ import { inlineMathLine } from "@/lib/livePreview/inlineMath";
 import { footnoteDefLine, isFootnoteDefLine } from "@/lib/livePreview/footnote";
 import { fencedCodeDecorations } from "@/lib/livePreview/fence";
 import { fenceKeymap } from "@/lib/livePreview/fenceKeys";
+import { fenceExit } from "@/lib/livePreview/fenceExit";
 import { livePreviewBlocks, renderedBlockRanges } from "@/lib/livePreview/blocks";
 import { tableBoundary } from "@/lib/livePreview/tableBoundary";
 import { colorSpanKeys } from "@/lib/editor/colorSpanKeys";
@@ -456,6 +457,8 @@ export const livePreview: Extension = [
   }),
   // Delete-key takeover for fenced code blocks: opening/closing fence lines are atomic, and default deletion would punch through ```
   fenceKeymap,
+  // Leaving a code block that ends the doc: ↓ / ⌘Enter / click below exit (closing an unclosed block), Enter on ```lang closes it
+  fenceExit,
   // Same for color spans: the opening/closing tags are usually hidden and atomic, so delete keys skip them and clean up orphans when half is deleted
   colorSpanKeys,
   // The editor caret at a rendered table's edge: delete keys step into the table, typing goes onto its own line
