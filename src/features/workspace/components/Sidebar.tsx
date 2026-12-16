@@ -108,28 +108,26 @@ export function Sidebar({ ws }: { ws: Workspace }) {
         </div>
       </div>
 
-      {/* Always-visible 「新建文章」 (New article): the content top bar's button only exists on lists and Today, and a new visitor
-         shouldn't have to find it. A sibling of the search box above (same panel fill, same grid), with a hairline border so it reads
-         as a button rather than a field. createDoc picks the folder (「未分类」 on virtual views like Trash / Settings) and opens the doc,
-         and nav.openDoc already closes the narrow-screen drawer, so nothing extra is needed here */}
-      <div className="shrink-0 px-2 pb-2">
-        <button
-          className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md border border-[var(--hairline)] bg-[var(--panel)] pl-[7px] pr-2 text-[12.5px] font-medium text-[var(--ink)] transition-colors hover:bg-[var(--accent-wash)] disabled:cursor-default disabled:opacity-60"
-          onClick={() => void docActions.createDoc()}
-          disabled={docActions.creating}
-        >
-          {docActions.creating ? (
-            <Loader2 size={14} className="shrink-0 animate-spin text-[var(--ink-faint)]" />
-          ) : (
-            <FilePlus2 size={14} className="shrink-0 text-[var(--accent)]" />
-          )}
-          <span className="min-w-0 truncate">{t("新建文章")}</span>
-        </button>
-      </div>
-
       {/* View entries: below search, above folders. 「今天」 (Today) is the home page: todos + recently written;
          the cross-folder timeline (ALL view) no longer has its own row; it's reached from Today's 「最近在写 · 全部」 (Recently written · All) */}
       <div className="flex shrink-0 flex-col gap-0.5 px-2">
+        {/* Always-visible 「新建文章」 (New article): the content top bar's button only exists on lists and Today, and a new visitor
+           shouldn't have to find it. An ordinary row like 「今天」 below — a boxed button under the search field read as two stacked
+           boxes and outweighed the navigation; the accent icon alone marks it as the action. createDoc picks the folder
+           (「未分类」 on virtual views like Trash / Settings) and opens the doc, and nav.openDoc already closes the narrow-screen drawer */}
+        <NavRow
+          icon={
+            docActions.creating ? (
+              <Loader2 size={14} className="animate-spin text-[var(--ink-faint)]" />
+            ) : (
+              <FilePlus2 size={14} className="text-[var(--accent)]" />
+            )
+          }
+          label={t("新建文章")}
+          active={false}
+          disabled={docActions.creating}
+          onClick={() => void docActions.createDoc()}
+        />
         <NavRow
           icon={<CalendarCheck size={14} />}
           label={t("今天")}
