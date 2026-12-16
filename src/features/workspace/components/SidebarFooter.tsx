@@ -3,11 +3,12 @@
 /**
  * The bottom row of the workspace sidebar. Three mutually exclusive forms: logged in shows image library/trash/account menu,
  * offline still shows the account (the menu just can't open, since everything there needs the network),
- * logged out (local mode) shows a login prompt and 「打开文件夹作为文库」 (Open folder as library).
+ * logged out (local mode) shows a login prompt, the library source (「本地文件夹」 entry) and a settings gear.
+ * The offline and logged-out rows carry their own gear because the account menu (the logged-in route to Settings) isn't there.
  * All state comes from the ws aggregated by useWorkspace; this file sends no requests and stores no state of its own.
  */
 import { useState } from "react";
-import { ChevronsUpDown, FolderOpen, Images, Loader2, LogIn, Trash2 } from "lucide-react";
+import { ChevronsUpDown, FolderOpen, Images, Loader2, LogIn, Settings, Trash2 } from "lucide-react";
 import { openAuth } from "@/components/AuthDialog";
 import { DarkToggle } from "@/components/DarkToggle";
 import { LangToggle } from "@/components/LangToggle";
@@ -57,6 +58,38 @@ function Avatar({ user }: { user: AuthUser | undefined }) {
 /** Secondary buttons in this bottom row: same as the other ghost buttons in the workspace, clear enough on the dark sidebar */
 const vaultBtnCls =
   "flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-[var(--hairline)] px-2 text-[12.5px] text-[var(--ink-soft)] transition-colors hover:bg-[var(--accent-wash)] hover:text-[var(--ink)]";
+
+/** Compact text button for the default 「本地文件夹」 entry: borderless, so the short label plus three icon buttons fit at the minimum
+ *  200px sidebar width without truncating (the old full-width bordered button read 「打开文…」 there) */
+const vaultEntryCls =
+  "flex h-8 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[12px] text-[var(--ink-soft)] transition-colors hover:bg-[var(--paper)] hover:text-[var(--ink)]";
+
+/** Gear → Settings page. Same footprint and colors as LangToggle / DarkToggle so the three read as one group */
+function SettingsButton({ ws }: { ws: Workspace }) {
+  const t = useT();
+  return (
+    <button
+      className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--ink-faint)] transition-colors hover:bg-[var(--paper)] hover:text-[var(--ink)]"
+      title={t("设置")}
+      aria-label={t("设置")}
+      onClick={() => ws.nav.openCategory(SETTINGS)}
+    >
+      <Settings size={16} />
+    </button>
+  );
+}
+
+/** Icon group on the right of the offline / logged-out rows. `*:w-7` narrows the three square buttons by 4px each,
+ *  which is what lets 「本地文件夹」 keep its full label at 200px */
+function FooterIcons({ ws }: { ws: Workspace }) {
+  return (
+    <div className="flex shrink-0 items-center *:w-7">
+      <SettingsButton ws={ws} />
+      <LangToggle />
+      <DarkToggle />
+    </div>
+  );
+}
 
 /** Image library / trash entry: just a NavRow, selected state based on the current view */
 function ViewRow({
@@ -138,9 +171,9 @@ function VaultRow({ vault, onOpen }: { vault: VaultState; onOpen: () => void }) 
   }
 
   return (
-    <button className={vaultBtnCls} onClick={onOpen}>
+    <button className={vaultEntryCls} onClick={onOpen} title={t("打开文件夹作为文库")} aria-label={t("打开文件夹作为文库")}>
       <FolderOpen size={14} className="shrink-0" />
-      <span className="min-w-0 truncate">{t("打开文件夹作为文库")}</span>
+      <span className="min-w-0 truncate">{t("本地文件夹")}</span>
     </button>
   );
 }
@@ -231,11 +264,8 @@ export function SidebarFooter({ ws }: { ws: Workspace }) {
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--ink-faint)]" />
               {t("离线")}
             </span>
-            {/* The two square buttons sit snug together as a group, not taking the outer gap */}
-            <div className="flex shrink-0 items-center">
-              <LangToggle />
-              <DarkToggle />
-            </div>
+            {/* Settings is a client-only view, so it works offline too */}
+            <FooterIcons ws={ws} />
           </div>
         </div>
       ) : (
@@ -250,15 +280,11 @@ export function SidebarFooter({ ws }: { ws: Workspace }) {
             <LogIn size={14} />
             {t("登录同步到云端")}
           </button>
-          <div className="mt-2 flex items-center gap-2 border-t border-[var(--hairline)] px-2 pt-2">
+          <div className="mt-2 flex items-center gap-1 border-t border-[var(--hairline)] px-0.5 pt-2">
             <div className="min-w-0 flex-1">
               <VaultRow vault={vault} onOpen={() => void openVaultAsLibrary()} />
             </div>
-            {/* The two square buttons sit snug together as a group, not taking the outer gap */}
-            <div className="flex shrink-0 items-center">
-              <LangToggle />
-              <DarkToggle />
-            </div>
+            <FooterIcons ws={ws} />
           </div>
         </>
       )}

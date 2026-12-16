@@ -7,6 +7,7 @@ import { footnoteRef } from "@/lib/livePreview/footnote";
 import { caretTouches, type LpContext } from "@/lib/livePreview/context";
 import { colorSpanPairFromOpen } from "@/lib/editor/colorSpan";
 import { t, tk } from "@/i18n/t";
+import { IS_MAC } from "@/lib/platform";
 
 /**
  * Live-render branches for inline syntax (emphasis, inline code, strikethrough, links, color spans, images/video, dividers).
@@ -32,7 +33,6 @@ const INLINE_MARK = Decoration.mark({ class: "cm-lp-mark-inline" });
 
 /** On Mac, Ctrl+click is a right click (opens the context menu), so opening links only accepts ⌘; other platforms only accept Ctrl.
     Computing it once at module level is enough: every decoration rebuild builds the hint string and every click checks modifiers */
-const IS_MAC = typeof navigator === "undefined" || /Mac|iPhone|iPad/i.test(navigator.userAgent);
 const OPEN_HINT = IS_MAC ? tk("⌘ + 点击打开") : tk("Ctrl + 点击打开");
 
 /** Protocols allowed through to window.open: anything else (javascript:, data:, vbscript: …) means one click runs someone else's code

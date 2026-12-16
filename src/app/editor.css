@@ -3,10 +3,12 @@
    live-rendering typography rules are in live-preview.css. */
 
 /* —— CodeMirror editor appearance —— */
+/* --doc-font-scale (正文字号) and --doc-max-width (页面宽度) are the reading/editing settings, set as inline style on the
+   article view only (ArticleReader); every other editor (custom CSS etc.) leaves them unset and keeps the defaults */
 .cm-editor {
   height: 100%;
   background: var(--panel);
-  font-size: 14px;
+  font-size: calc(14px * var(--doc-font-scale, 1));
 }
 .cm-editor.cm-focused {
   outline: none;
@@ -20,7 +22,7 @@
 /* Home reading mode: the body is centered within a readable width while the scroll container still fills the column,
    so the scrollbar sits at the column's right edge (against the panel border) and the right gutter becomes a symmetric normal margin */
 .cm-doc .cm-editor .cm-content {
-  max-width: 760px;
+  max-width: var(--doc-max-width, 760px);
   margin-inline: auto;
 }
 /* Tighten the gap from the title area to the body (home article view only, doesn't affect the old /edit page) */

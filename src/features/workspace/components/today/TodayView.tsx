@@ -30,6 +30,7 @@ import { allCategories } from "../../lib/catTree";
 import { doneDoc, rowId, type RowActions } from "./parts";
 import type { AddTarget } from "./AddTarget";
 import { doneThisWeek, doneToday } from "./doneToday";
+import { StartPanel } from "./StartPanel";
 import { TodayMain } from "./TodayMain";
 import { UpcomingColumn } from "./UpcomingColumn";
 import { TodoDragProvider } from "./useTodoDrag";
@@ -212,6 +213,9 @@ export function TodayView({ ws }: { ws: Workspace }) {
             onAdd={addToday}
             onOpenHistory={() => nav.openCategory(HISTORY)}
             onOpenDaily={() => void docActions.openDailyNote()}
+            // Only once the library has loaded (docs !== null), so it never flashes for a returning user; docs already excludes
+            // the hidden todo-list doc, so jotting a task here doesn't count as "has a document" and doesn't hide the panel
+            start={docs !== null && docs.length === 0 ? <StartPanel ws={ws} /> : undefined}
           />
           <UpcomingColumn
             today={today}

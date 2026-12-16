@@ -16,6 +16,7 @@
 import type { ChangeSpec, EditorState, Line } from "@codemirror/state";
 import type { EditorView, KeyBinding } from "@codemirror/view";
 import { runFormatCommand, type FormatCommand, type Notify } from "@/lib/editor/commands";
+import { tk } from "@/i18n/t";
 
 /** Lines covered by the selection; a selection ending exactly at the next line start doesn't include that line (same convention as format.ts) */
 function selectedLines(state: EditorState): Line[] {
@@ -104,20 +105,36 @@ function localKey(key: string, run: (view: EditorView) => void): KeyBinding {
   };
 }
 
+/** One formatting shortcut: a CodeMirror key spec, its label for the 「快捷键」 sheet, and either a command-layer command or a line command */
+export interface FormatShortcut {
+  key: string;
+  /** Chinese source text (marked with tk), rendered as t(label) */
+  label: string;
+  action: FormatCommand | ((view: EditorView) => void);
+}
+
+/**
+ * The single table both the editor keymap (formatShortcuts below) and the 「快捷键」 cheat sheet read,
+ * so the sheet can't list a binding that doesn't exist or miss one that does.
+ */
+export const FORMAT_SHORTCUTS: readonly FormatShortcut[] = [
+  { key: "Mod-b", label: tk("加粗"), action: "bold" },
+  { key: "Mod-i", label: tk("斜体"), action: "italic" },
+  { key: "Mod-Shift-x", label: tk("删除线"), action: "strike" },
+  { key: "Mod-Shift-k", label: tk("行内代码"), action: "code" },
+  { key: "Mod-k", label: tk("链接"), action: "link" },
+  { key: "Mod-Alt-1", label: tk("标题 1"), action: "h1" },
+  { key: "Mod-Alt-2", label: tk("标题 2"), action: "h2" },
+  { key: "Mod-Alt-3", label: tk("标题 3"), action: "h3" },
+  { key: "Mod-Alt-0", label: tk("正文"), action: toParagraph },
+  { key: "Mod-Shift-.", label: tk("引用"), action: "quote" },
+  { key: "Mod-Shift-8", label: tk("无序列表"), action: (view) => toggleList(view, false) },
+  { key: "Mod-Shift-7", label: tk("有序列表"), action: (view) => toggleList(view, true) },
+  { key: "Mod-Shift-9", label: tk("待办列表"), action: "tasklist" },
+];
+
 export function formatShortcuts(notify: Notify): KeyBinding[] {
-  return [
-    formatKey("Mod-b", "bold", notify),
-    formatKey("Mod-i", "italic", notify),
-    formatKey("Mod-k", "link", notify),
-    formatKey("Mod-Shift-x", "strike", notify),
-    formatKey("Mod-Shift-k", "code", notify),
-    formatKey("Mod-Alt-1", "h1", notify),
-    formatKey("Mod-Alt-2", "h2", notify),
-    formatKey("Mod-Alt-3", "h3", notify),
-    localKey("Mod-Alt-0", toParagraph),
-    formatKey("Mod-Shift-.", "quote", notify),
-    localKey("Mod-Shift-8", (view) => toggleList(view, false)),
-    localKey("Mod-Shift-7", (view) => toggleList(view, true)),
-    formatKey("Mod-Shift-9", "tasklist", notify),
-  ];
+  return FORMAT_SHORTCUTS.map(({ key, action }) =>
+    typeof action === "string" ? formatKey(key, action, notify) : localKey(key, action)
+  );
 }

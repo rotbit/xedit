@@ -21,7 +21,7 @@
   width: 100%;
   border-collapse: collapse;
   font-family: var(--sans);
-  font-size: 15px;
+  font-size: calc(15px * var(--doc-font-scale, 1));
   line-height: 1.6;
 }
 .cm-live-preview .cm-lp-table th,

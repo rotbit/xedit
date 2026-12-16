@@ -59,7 +59,7 @@ export function createEditorExtensions(options: EditorExtensionOptions): Extensi
     caretAndActiveLine,
     EditorView.lineWrapping,
     // Taken from the current language when the editor is built; after switching language it applies on the next rebuild (switching docs, etc.)
-    placeholder(t("在这里输入…")),
+    placeholder(t("开始写，或按 / 插入标题、表格、待办…")),
     markdown({
       base: markdownLanguage,
       codeLanguages: languages,

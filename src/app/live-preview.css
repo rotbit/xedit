@@ -3,9 +3,10 @@
    the end of the file holds the Phase 1 layout rhythm additions; block rendering like tables/math is in live-blocks.css. */
 
 /* —— Live rendering (Obsidian Live Preview-style): typography shown directly in the editor —— */
+/* --doc-font-scale is the 「正文字号」 setting, set on the article view (ArticleReader); unset (every other editor) means 1 */
 .cm-live-preview .cm-content {
   font-family: var(--sans);
-  font-size: 16px;
+  font-size: calc(16px * var(--doc-font-scale, 1));
 }
 /* Line-start markers (#, >): always take space but faded and shrunk; zero shift as the cursor passes, and the level stays visible */
 .cm-live-preview .cm-lp-mark {
@@ -43,7 +44,7 @@
 .cm-live-preview .cm-line.cm-lp-code {
   position: relative;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: calc(13px * var(--doc-font-scale, 1));
   padding-left: 44px;
   padding-right: 44px;
   color: var(--codeblock-fg);
@@ -396,7 +397,7 @@
    Breathing room between paragraphs comes from fixed-height blank lines (.cm-lp-blank) rather than large leading on every line;
    the latter spreads the whole piece out and reads like a diff rather than an article */
 .cm-live-preview .cm-content {
-  font-size: 16px;
+  font-size: calc(16px * var(--doc-font-scale, 1));
   line-height: 1.75;
 }
 

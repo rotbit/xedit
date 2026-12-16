@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useStore } from "@/store/useStore";
 import { toast } from "@/components/Toast";
@@ -12,6 +11,9 @@ import {
   listLocalDocs,
   getLocalDocContent,
   DOC_REPLACED_EVENT,
+  movedDocId,
+  notifyDocIdChanged,
+  notifyDocMissing,
 } from "@/lib/localDocs";
 import { prefetchAttachments } from "@/lib/localBackend/attachmentUrls";
 import { wasAuthed } from "@/lib/authSnapshot";
@@ -43,7 +45,6 @@ const REFRESH_HINT_MS = 4000;
 export function useEditorDoc(routeDocId: string | null) {
   const { status } = useSession();
   const loggedIn = status === "authenticated";
-  const router = useRouter();
 
   /** Marker for a finished doc load; the editor uses it as a key to rebuild */
   const [docVersion, setDocVersion] = useState(0);
@@ -151,13 +152,23 @@ export function useEditorDoc(routeDocId: string | null) {
       // Local doc: doesn't depend on session status, load straight from the local library;
       // the effect reruns when session status settles from loading, and the saved baseline prevents reloading and interrupting typing.
       // The saved baseline survives across mounts, so also confirm the store actually holds this doc, or a load would be missed.
-      if (getSavedDocument().docId === routeDocId && useStore.getState().docId === routeDocId)
+      if (getSavedDocument().docId === routeDocId && useStore.getState().docId === routeDocId) {
+        // A fresh mount starts with loading = true (the doc was closed, then reopened or reached again with Back): the store
+        // already holds it, so just leave the loading state. No docVersion bump — on a mere rerun that would rebuild the editor mid-typing
+        queueMicrotask(() => setLoading(false));
         return;
+      }
       const meta = listLocalDocs().find((d) => d.id === routeDocId);
       const content = getLocalDocContent(routeDocId);
       if (!meta || content === null) {
+        // Uploaded after login (e.g. a ?doc=local-… URL reopened after the login redirect): follow it to its cloud id instead
+        const moved = movedDocId(routeDocId);
+        if (moved) {
+          notifyDocIdChanged(routeDocId, moved);
+          return;
+        }
         toast(t("本地文章不存在"), "error");
-        router.replace("/");
+        notifyDocMissing(routeDocId);
         return;
       }
       rememberSavedDocument({
@@ -215,12 +226,12 @@ export function useEditorDoc(routeDocId: string | null) {
           : t("请先登录后再打开云端文章"),
         "error"
       );
-      router.replace("/");
+      notifyDocMissing(routeDocId);
       return;
     }
     if (!navigator.onLine) {
       toast(t("此文章尚未离线缓存，联网后打开一次即可离线使用"), "error");
-      router.replace("/");
+      notifyDocMissing(routeDocId);
       return;
     }
 
@@ -229,7 +240,8 @@ export function useEditorDoc(routeDocId: string | null) {
       if (cancelled) return;
       if (!res || !res.ok) {
         toast(t("文章不存在或无权限"), "error");
-        router.replace("/");
+        // Navigation drops back to the list and takes the dead ?doc= out of the address bar
+        notifyDocMissing(routeDocId);
         return;
       }
       const doc = await res.json();
@@ -253,7 +265,7 @@ export function useEditorDoc(routeDocId: string | null) {
     return () => {
       cancelled = true;
     };
-  }, [routeDocId, status, router, reloadTick, refreshFromServer]);
+  }, [routeDocId, status, reloadTick, refreshFromServer]);
 
   // —— Freshness check on returning to foreground / network recovery ——
   // There's no WebSocket push, so this is the only moment changes from MCP, other devices or another tab reach the current page.

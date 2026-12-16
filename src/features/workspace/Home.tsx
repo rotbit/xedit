@@ -8,11 +8,13 @@ import { useStore, DEFAULT_MARKDOWN } from "@/store/useStore";
 import { ackSyncError, useFeishuSync } from "@/hooks/useFeishuSync";
 import { createLocalDoc, listLocalDocs } from "@/lib/localDocs";
 import { UNTITLED_DOC } from "@/lib/docDefaults";
+import { guideDoc } from "@/lib/guideDoc";
 import { Toaster, toast } from "@/components/Toast";
 import { openAuth } from "@/components/AuthDialog";
 import { LogoMark } from "@/components/LogoMark";
 import { QuickSwitcher } from "@/components/QuickSwitcher";
 import { CommandPalette } from "@/components/CommandPalette";
+import { ShortcutsHost } from "@/components/ShortcutsDialog";
 import { LandingActionsProvider } from "@/features/landing/LandingActions";
 import { CategoryContextMenu } from "./components/CategoryContextMenu";
 import { DocContextMenu } from "./components/DocContextMenu";
@@ -26,7 +28,8 @@ import { t } from "@/i18n/t";
 import { useT } from "@/i18n/useT";
 import { readLocal } from "./lib/storage";
 
-// Remember entering local writing even when the library is empty; no placeholder document is needed.
+// Remember entering local writing even when the library is empty. Also marks "not the first entry":
+// the getting-started guide is only created the first time, so deleting it never brings it back.
 const LOCAL_WORKSPACE_KEY = "xedit-local-workspace";
 
 const FeishuDialog = dynamic(
@@ -58,7 +61,7 @@ interface HomeProps {
 
 /**
  * App home: with content it's a Notion-style workspace (full-height sidebar + breadcrumb bar + independently scrolling content area);
- * New visitors see the landing page; entering local writing also enables an empty workspace.
+ * New visitors see the landing page; entering local writing enables the workspace (opening the getting-started guide the first time).
  */
 export function Home({ landing }: HomeProps) {
   const ws = useWorkspace();
@@ -141,14 +144,24 @@ export function Home({ landing }: HomeProps) {
     (s) => Boolean(s.content.trim()) && s.content !== DEFAULT_MARKDOWN
   );
 
-  /** Enter local writing without adding a document. Preserve a real legacy draft only when there is no library yet. */
+  /**
+   * Enter local writing. Preserve a real legacy draft only when there is no library yet; otherwise, on the very first entry
+   * into an empty library, create the getting-started guide and open it, so a new visitor lands in the editor with something
+   * to try instead of an empty Today page. Later entries never add a document (the user may have deleted the guide on purpose).
+   */
   const startLocalWriting = useCallback(() => {
     const s = useStore.getState();
-    const hasDraft =
-      listLocalDocs().length === 0 && s.docId === null && Boolean(s.content.trim()) && s.content !== DEFAULT_MARKDOWN;
+    const empty = listLocalDocs().length === 0;
+    const hasDraft = empty && s.docId === null && Boolean(s.content.trim()) && s.content !== DEFAULT_MARKDOWN;
     try {
+      const firstEntry = readLocal(LOCAL_WORKSPACE_KEY) !== "1";
       localStorage.setItem(LOCAL_WORKSPACE_KEY, "1");
-      const doc = hasDraft ? createLocalDoc({ title: s.title, content: s.content }) : null;
+      // Module-level guideDoc() reads the current locale at call time, keeping this callback's deps empty (see notifyStorageUnavailable)
+      const doc = hasDraft
+        ? createLocalDoc({ title: s.title, content: s.content })
+        : firstEntry && empty
+          ? createLocalDoc(guideDoc())
+          : null;
       // The draft is now in the library; clear the old buffer so the legacy migration doesn't upload it again after login
       if (hasDraft) s.setDoc({ id: null, title: UNTITLED_DOC, content: DEFAULT_MARKDOWN });
       // Read ws via ref: this callback goes into the landing page's context, so its identity must stay stable
@@ -162,7 +175,7 @@ export function Home({ landing }: HomeProps) {
   }, []);
 
   // `?action=start` comes from the localized landing pages (/en, /ja), which live outside the workspace: once the session and
-  // local library are known, a visitor without a workspace enters an empty workspace (as 「开始写作」 does here);
+  // local library are known, a visitor without a workspace enters local writing (as 「开始写作」 does here, guide included);
   // anyone with a workspace already sees it, so there's nothing to do
   const startConsumed = useRef(false);
   const workspaceKnown =
@@ -278,6 +291,7 @@ export function Home({ landing }: HomeProps) {
         }}
       />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <ShortcutsHost />
       {dialogs.importRequest ? (
         <ImportDialog
           mode={dialogs.importRequest.mode}

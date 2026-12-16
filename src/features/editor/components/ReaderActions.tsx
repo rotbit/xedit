@@ -25,6 +25,8 @@ import {
   MoreHorizontal,
   Palette,
   PenLine,
+  Pin,
+  PinOff,
   Plus,
   Share2,
   SquareCode,
@@ -48,6 +50,14 @@ const iconBtn =
   "flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors";
 const iconBtnIdle = `${iconBtn} text-[var(--ink-soft)] hover:bg-[var(--accent-wash)] hover:text-[var(--ink)]`;
 const iconBtnOn = `${iconBtn} bg-[var(--accent-wash)] text-[var(--accent)]`;
+// Labeled buttons (insert / reading): from lg up a text label sits beside the icon, so they size to content with horizontal padding
+// instead of the fixed square; below lg the label is hidden and px-2 around a 16px icon gives the same 32px square as iconBtn
+const labelBtn =
+  "flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 transition-colors";
+const labelBtnIdle = `${labelBtn} text-[var(--ink-soft)] hover:bg-[var(--accent-wash)] hover:text-[var(--ink)]`;
+const labelBtnOn = `${labelBtn} bg-[var(--accent-wash)] text-[var(--accent)]`;
+/** Text beside an icon: only where the top bar has room (lg+); icon-only below that, as before */
+const btnLabel = "hidden whitespace-nowrap text-[12.5px] lg:inline";
 const menuItem =
   "flex w-full cursor-pointer items-center gap-2 px-3.5 py-1.5 text-left text-[13px] text-[var(--ink)] hover:bg-[var(--paper)]";
 const menuCard =
@@ -83,6 +93,8 @@ export const ReaderActions = memo(function ReaderActions({
   onOpenVersions,
   onOpenShare,
   onDelete,
+  pinned,
+  onTogglePin,
 }: {
   /** Whether the body is empty: one-click copy is disabled when it is */
   empty: boolean;
@@ -103,6 +115,9 @@ export const ReaderActions = memo(function ReaderActions({
   onOpenVersions: () => void;
   onOpenShare: () => void;
   onDelete?: () => void;
+  /** Pinned to the sidebar's 「置顶」 section; the item is hidden when the host offers no pin toggle */
+  pinned?: boolean;
+  onTogglePin?: () => void;
 }) {
   const t = useT();
   const linkFootnote = useStore((s) => s.linkFootnote);
@@ -156,11 +171,12 @@ export const ReaderActions = memo(function ReaderActions({
       {/* Insert: image / video / table / code block / task list / divider */}
       <div className="relative">
         <button
-          className={insertOpen ? iconBtnOn : iconBtnIdle}
+          className={insertOpen ? labelBtnOn : labelBtnIdle}
           title={t("插入")}
           onClick={() => setInsertOpen((v) => !v)}
         >
-          <Plus size={16} />
+          <Plus size={16} className="shrink-0" />
+          <span className={btnLabel}>{t("插入")}</span>
         </button>
         {insertOpen ? (
           <>
@@ -184,7 +200,7 @@ export const ReaderActions = memo(function ReaderActions({
         ) : null}
       </div>
       <span className="mx-1 h-5 w-px shrink-0 bg-[var(--hairline)]" />
-      {/* One-click copy: opens a platform picker (icon only) */}
+      {/* One-click copy: opens a platform picker (icon only below lg, icon + 「复制」 (Copy) from lg up) */}
       <div className="relative">
         <button
           className="flex h-8 cursor-pointer items-center gap-0.5 rounded-lg pl-2 pr-1.5 text-[var(--ink-soft)] transition-colors hover:bg-[var(--accent-wash)] hover:text-[var(--ink)] disabled:cursor-default disabled:opacity-45"
@@ -193,11 +209,13 @@ export const ReaderActions = memo(function ReaderActions({
           title={draftStatus ?? t("一键复制")}
         >
           {copying !== null || draftStatus !== null ? (
-            <Loader2 size={16} className="animate-spin" />
+            <Loader2 size={16} className="shrink-0 animate-spin" />
           ) : (
-            <Copy size={16} />
+            <Copy size={16} className="shrink-0" />
           )}
-          <ChevronDown size={14} className="opacity-70" />
+          {/* ml-1 rather than a wider gap: the chevron stays tucked against the label, reading as one "Copy ▾" control */}
+          <span className={`${btnLabel} ml-1`}>{t("复制")}</span>
+          <ChevronDown size={14} className="shrink-0 opacity-70" />
         </button>
         {copyMenuOpen ? (
           <>
@@ -326,11 +344,13 @@ export const ReaderActions = memo(function ReaderActions({
       {/* Reading mode: the whole editing area becomes the rendered result, a wide column for reading through.
           The same button enters and exits; the icon itself shows which way to go, with no extra active state */}
       <button
-        className={iconBtnIdle}
+        className={labelBtnIdle}
         title={reading ? t("返回编辑（⌘⇧E）") : t("阅读模式：全屏只看渲染后的成品（⌘⇧E）")}
         onClick={onToggleReading}
       >
-        {reading ? <PenLine size={16} /> : <BookOpen size={16} />}
+        {reading ? <PenLine size={16} className="shrink-0" /> : <BookOpen size={16} className="shrink-0" />}
+        {/* The label names where the button goes, like the icon: 「阅读」 (Read) while editing, 「编辑」 (Edit) while reading */}
+        <span className={btnLabel}>{reading ? t("编辑") : t("阅读")}</span>
       </button>
       <div className="relative">
         <button
@@ -344,6 +364,18 @@ export const ReaderActions = memo(function ReaderActions({
           <>
             <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
             <div className={`${menuCard} w-52`}>
+              {onTogglePin ? (
+                <button
+                  className={menuItem}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onTogglePin();
+                  }}
+                >
+                  {pinned ? <PinOff size={14} /> : <Pin size={14} />}
+                  {pinned ? t("取消置顶") : t("置顶到侧栏")}
+                </button>
+              ) : null}
               {/* Share: public link (permanent) + visitor annotations */}
               <button
                 className={menuItem}

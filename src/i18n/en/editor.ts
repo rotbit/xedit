@@ -25,6 +25,8 @@ export const editor: Record<string, string> = {
   "AI 审核": "AI Review",
   "返回编辑（⌘⇧E）": "Back to editing (⌘⇧E)",
   "阅读模式：全屏只看渲染后的成品（⌘⇧E）": "Reading mode: full-width rendered view (⌘⇧E)",
+  // Reading toggle's text label (lg+); 「编辑」 (Edit) for the way back is in common
+  阅读: "Read",
   更多操作: "More",
   "分享给他人查看与批注…": "Share for Viewing and Comments…",
   "版本历史…": "Version History…",
@@ -189,7 +191,7 @@ export const editor: Record<string, string> = {
   有色文字: "colored text",
   表头: "Header",
   内容: "Cell",
-  "在这里输入…": "Start typing…",
+  "开始写，或按 / 插入标题、表格、待办…": "Start writing, or press / for headings, tables, to-dos…",
   折叠: "Fold",
   折叠这一节: "Fold section",
   点击展开: "Click to expand",

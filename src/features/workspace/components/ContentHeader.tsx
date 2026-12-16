@@ -31,7 +31,7 @@ const VIEW_MODES: [DocView, typeof CalendarDays, string][] = [
 /** Breadcrumbs: reading view shows "category / title", list view shows the current category path; the 「最近打开」 (Recent) view shows only itself and isn't the root of other paths */
 function Breadcrumbs({ ws, readingDoc }: { ws: Workspace; readingDoc: DocMeta | null }) {
   const { nav } = ws;
-  const { activeCat, readingId, isTrash, openCategory, setReadingId } = nav;
+  const { activeCat, readingId, isTrash, openCategory, closeDoc } = nav;
   const t = useT();
 
   if (readingDoc) {
@@ -47,7 +47,7 @@ function Breadcrumbs({ ws, readingDoc }: { ws: Workspace; readingDoc: DocMeta | 
         ) : null}
         <span className={crumbNow}>{readingDoc.title || t(UNTITLED_DOC)}</span>
         {/* Close document: back to the folder list it was opened from */}
-        <button className={closeCls} title={t("关闭文章")} onClick={() => setReadingId(null)}>
+        <button className={closeCls} title={t("关闭文章")} onClick={closeDoc}>
           <X size={14} />
         </button>
       </>
@@ -134,7 +134,9 @@ export function ContentHeader({
 }) {
   const { nav, prefs, docActions, auth, vault, library } = ws;
   const t = useT();
-  // Image library, Today, completed history and Settings aren't document lists: no view switcher and no creating here
+  // Image library, Today, completed history and Settings aren't document lists: no view switcher there.
+  // Today (the home page) still gets 「新建文章」 (New document): it's where a new visitor lands, and creating should be one obvious click away
+  const onToday = nav.activeCat === TODAY && !nav.readingId;
   const inList =
     !nav.readingId &&
     nav.activeCat !== ASSETS &&
@@ -196,6 +198,8 @@ export function ContentHeader({
           </div>
           <NewDocButton ws={ws} />
         </>
+      ) : onToday ? (
+        <NewDocButton ws={ws} />
       ) : null}
 
       {canEmptyTrash ? (

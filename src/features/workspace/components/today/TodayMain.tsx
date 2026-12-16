@@ -352,6 +352,7 @@ export function TodayMain({
   onAdd,
   onOpenHistory,
   onOpenDaily,
+  start,
 }: {
   today: string;
   /** Overdue + today + just checked */
@@ -378,6 +379,8 @@ export function TodayMain({
   onOpenHistory: () => void;
   /** Open today's daily note, creating it on first use */
   onOpenDaily: () => void;
+  /** "Start here" panel (StartPanel) for an empty library, placed between the heading and the list; the page decides when */
+  start?: React.ReactNode;
 }) {
   const t = useT();
   // Progress counts both kinds of "done today": events already dropped from the list, and rows just checked that stay struck through in it
@@ -394,6 +397,7 @@ export function TodayMain({
         total={done.length + rows.length}
         onOpenDaily={onOpenDaily}
       />
+      {start}
       {/* The list sits on a white card over the paper; no overflow-hidden, since row menus and the add picker hang out below it */}
       <div className="mt-6 rounded-[10px] border border-[var(--hairline)] bg-[var(--panel)]">
         <QuickAdd disabled={!ready} docs={docs} categories={actions.categories} onSubmit={onAdd} />

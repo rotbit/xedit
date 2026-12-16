@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { toast } from "@/components/Toast";
+import { t } from "@/i18n/t";
 import { pruneIndex } from "@/lib/docIndex";
+import { DOC_ID_CHANGED_EVENT } from "@/lib/localDocs";
 import { searchDocIds } from "@/lib/docSearch";
 import { pruneTodoCache } from "@/lib/todos/collect";
 import { ALL, UNCATEGORIZED } from "../constants";
 import { nameOf, parentOf } from "../lib/catPath";
 import { buildTree, findNode } from "../lib/catTree";
+import { pinScope, prunePins, readPins, remapPin, togglePin, usePinList, writePins } from "../lib/pins";
 import { pruneOpens, recencyOf, useRecentOpens } from "../lib/recentOpens";
 import { catKey, docKey, reorderList } from "../lib/sidebarOrder";
 import type { CatNode, DocMeta, DragItem } from "../types";
@@ -123,6 +127,44 @@ export function useWorkspace() {
     if (allDocs) pruneOpens(ids);
   }, [allDocs]);
 
+  // —— Pins (置顶): per device and per library, see lib/pins.ts ——
+  const scope = pinScope({
+    localMode: auth.localMode,
+    vaultName: vault.status === "open" ? (vault.name ?? "") : null,
+  });
+  const pinIds = usePinList(scope);
+  // Same rule as the open records: only prune against a loaded list, or every reload would wipe the pins
+  useEffect(() => {
+    if (allDocs) writePins(prunePins(readPins(), scope, new Set(allDocs.map((d) => d.id))));
+  }, [allDocs, scope]);
+  // A local doc uploaded after login keeps its pin under its new cloud id (the upload only ever happens in cloud mode)
+  useEffect(() => {
+    const onIdChanged = (e: Event) => {
+      const { from, to } = (e as CustomEvent<{ from: string; to: string }>).detail;
+      writePins(remapPin(readPins(), from, to, pinScope({ localMode: false, vaultName: null })));
+    };
+    window.addEventListener(DOC_ID_CHANGED_EVENT, onIdChanged);
+    return () => window.removeEventListener(DOC_ID_CHANGED_EVENT, onIdChanged);
+  }, []);
+  const togglePinned = useCallback(
+    (id: string) => {
+      const next = togglePin(readPins(), scope, id);
+      writePins(next);
+      // Feedback matters when toggled from a menu on a doc the sidebar section isn't showing yet (or just stopped showing)
+      toast(next[scope]?.includes(id) ? t("已置顶") : t("已取消置顶"), "success");
+    },
+    [scope]
+  );
+  const pins = useMemo(
+    () => ({
+      /** Pinned doc ids of the current library, in pin order (newest last); may include ids not loaded yet */
+      ids: pinIds,
+      has: (id: string | null) => id !== null && pinIds.includes(id),
+      toggle: togglePinned,
+    }),
+    [pinIds, togglePinned]
+  );
+
   /**
    * Hit set for sidebar search: searches bodies as well as titles (bodies are in localStorage, computed purely client-side).
    * This only needs "which docs matched", so it uses searchDocIds — snippets and highlight ranges are only for list display,
@@ -181,6 +223,7 @@ export function useWorkspace() {
     filtered,
     timeOf,
     totalChars,
+    pins,
   };
 }
 

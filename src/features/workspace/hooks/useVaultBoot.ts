@@ -9,6 +9,8 @@ import {
   useVaultSession,
   type VaultState,
 } from "@/lib/localBackend/vaultSession";
+import { listLocalDocs } from "@/lib/localDocs";
+import { useStore } from "@/store/useStore";
 import { ALL } from "../constants";
 import type { WorkspaceNav } from "./useWorkspaceNav";
 
@@ -53,7 +55,12 @@ export function useVaultBoot({
   useEffect(() => {
     if (!localMode) return;
     const reset = () => {
-      navRef.current.setReadingId(null);
+      // Restoring the remembered folder at startup (or after the permission gate) also swaps the backend. Nothing has been
+      // loaded into the editor yet then, and a ?doc= URL pointing into that folder should survive the reload; a real
+      // library switch happens with a doc loaded, and the old library's doc must not stay open
+      const id = navRef.current.readingId;
+      const restoring = useStore.getState().docId === null && id !== null && listLocalDocs().some((d) => d.id === id);
+      if (!restoring) navRef.current.setReadingId(null);
       navRef.current.setActiveCat(ALL);
     };
     window.addEventListener(LOCAL_BACKEND_CHANGED_EVENT, reset);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { CoverPicker, COVER_KEY } from "@/features/editor/components/CoverPicker";
 import { setFrontmatterValue } from "@/lib/frontmatter";
@@ -38,6 +38,8 @@ import { ReviewToolbar } from "@/features/review/ReviewToolbar";
 import { ReviewCards, ReviewPopover } from "@/features/review/ReviewCards";
 import { tk } from "@/i18n/t";
 import { useT } from "@/i18n/useT";
+import { docLayoutVars } from "@/lib/editor/docLayout";
+import { consumeTitleFocus } from "@/lib/editor/titleFocus";
 
 const SAVE_LABEL: Record<string, string> = {
   local: tk("已存本地"),
@@ -63,6 +65,8 @@ export function ArticleReader({
   docs,
   onOpenDoc,
   onCreateDoc,
+  pinned,
+  onTogglePin,
 }: {
   docId: string;
   /** Mount point on the right of the breadcrumb top bar: action buttons portal here and share the row with the breadcrumb */
@@ -77,6 +81,9 @@ export function ArticleReader({
   onOpenDoc?: (id: string) => void;
   /** When a wiki link's target article doesn't exist yet, create one with the target title and open it */
   onCreateDoc?: (category: string, init: { title: string }) => void | Promise<void>;
+  /** 置顶 state of this doc + its toggle, shown in the ⋯ menu (pins are kept by the workspace, see features/workspace/lib/pins.ts) */
+  pinned?: boolean;
+  onTogglePin?: () => void;
 }) {
   // Loading + autosave reuse the edit page's pipeline (works for both local and cloud docs)
   const { docVersion, loading, loggedIn, reload, refreshedHint } = useEditorDoc(docId);
@@ -92,12 +99,18 @@ export function ArticleReader({
   const splitRatio = useStore((s) => s.splitRatio);
   const setSplitRatio = useStore((s) => s.setSplitRatio);
   const sourceMode = useStore((s) => s.sourceMode);
+  const docFontSize = useStore((s) => s.docFontSize);
+  const docWidth = useStore((s) => s.docWidth);
+  const layoutVars = useMemo(() => docLayoutVars(docFontSize, docWidth), [docFontSize, docWidth]);
 
   const [shareOpen, setShareOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [outlineOpen, setOutlineOpen] = useState(false);
 
   const editorRef = useRef<EditorHandle>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+  /** The doc the title-focus effect last ran for; starts at the mounted doc, whose first load is gated by `loading` instead */
+  const titleFocusDocRef = useRef(docId);
   const previewRef = useRef<HTMLDivElement>(null);
   const splitAreaRef = useRef<HTMLDivElement>(null);
   // Shared scroll container for title + body: state rather than ref, since it must re-render after mount to pass it to the editor
@@ -220,6 +233,36 @@ export function ArticleReader({
     publishTopLine(0);
   }, [docKey, publishTopLine]);
 
+  // 正文字号 / 页面宽度 change line heights and wrapping through CSS alone, which CodeMirror can't observe for font metrics:
+  // ask it to remeasure so the height map (scroll positions, outline jumps, clicks) matches the new layout
+  useEffect(() => {
+    editorRef.current?.view()?.requestMeasure();
+  }, [docFontSize, docWidth]);
+
+  // A blank doc just created through the UI asks for its title first (see lib/editor/titleFocus.ts). This runs after MarkdownEditor's own
+  // mount effect (children's effects run first), so it takes focus back from the body; focusing clears the 「未命名文章」 placeholder (onFocus).
+  useEffect(() => {
+    // On the first commit after docId changes, `loading` still holds the previous doc's false; the load then bumps docVersion and the
+    // editor is rebuilt (and focused). Consuming the request on that first commit would lose the title focus to the rebuild, so skip it
+    // and let the run triggered by the new docKey take it.
+    if (titleFocusDocRef.current !== docId) {
+      titleFocusDocRef.current = docId;
+      return;
+    }
+    if (loading) return;
+    if (!consumeTitleFocus(docId)) return;
+    // The editor focuses itself whenever it mounts, which can be a commit after this one (it waits for the scroll container) and,
+    // under Strict Mode in dev, once more when its effects are replayed. So take focus on a later frame, once its view exists;
+    // a few frames at most, and it gives up quietly if the doc is switched away
+    let tries = 0;
+    const take = () => {
+      if (editorRef.current?.view() || ++tries > 30) titleRef.current?.focus();
+      else frame = requestAnimationFrame(take);
+    };
+    let frame = requestAnimationFrame(take);
+    return () => cancelAnimationFrame(frame);
+  }, [loading, docId, docKey]);
+
   // Source/preview divider: while dragging only the local value updates, and the store is written on release;
   // splitRatio is a persisted field, so writing it every frame would flush localStorage hundreds of times per drag
   const splitDrag = useDragDivider<DOMRect | null>({
@@ -236,11 +279,12 @@ export function ArticleReader({
 
   /** The layout with body and suggestion column side by side (when it doesn't fit, only popovers remain and the layout is exactly as usual) */
   const pairColumn = reviewOn && showColumn;
+  // Single pane: the title column follows 页面宽度 (--doc-max-width, same variable as .cm-doc's body column) so their left edges stay aligned
   const titleCls = split
     ? "px-7"
     : pairColumn
       ? "max-w-[760px] px-7"
-      : "mx-auto max-w-[760px] px-7";
+      : "mx-auto max-w-[var(--doc-max-width,760px)] px-7";
 
   /** Move category: just update the store; persistence goes through the autosave pipeline (consistent for local/cloud/offline) */
   const moveToCategory = (c: string) => {
@@ -310,7 +354,7 @@ export function ArticleReader({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col" style={layoutVars}>
       {/* Top action bar: insert / theme / versions / copy / split / read / more
           (portaled to the right of the breadcrumb top bar, sharing its row and saving a whole extra bar) */}
       {actionSlot
@@ -330,6 +374,8 @@ export function ArticleReader({
               onOpenVersions={openVersions}
               onOpenShare={openShare}
               onDelete={onDelete}
+              pinned={pinned}
+              onTogglePin={onTogglePin}
             />,
             actionSlot
           )
@@ -417,12 +463,19 @@ export function ArticleReader({
                     just shifted left by half a suggestion column. When not reviewing, this layer is display:contents, as if it weren't there */}
                 <div
                   className={reviewOn ? "relative mx-auto w-full" : "contents"}
-                  style={pairColumn ? { maxWidth: REVIEW_MIN_WIDTH } : undefined}
+                  // The review layout's suggestion column is sized around a 760px body (REVIEW_MIN_WIDTH), so 页面宽度 is pinned back to
+                  // the standard column while it's shown; title and body both read the same variable and stay aligned
+                  style={
+                    pairColumn
+                      ? ({ maxWidth: REVIEW_MIN_WIDTH, "--doc-max-width": "760px" } as CSSProperties)
+                      : undefined
+                  }
                 >
                   {/* Title + metadata: left edge aligned with body text (28px = .cm-doc/.cm-split line padding) */}
                   {/* pt is 12px more than before: with the persistent toolbar removed, the title can't sit right against the breadcrumb's bottom edge */}
                   <div className={`w-full pt-8 ${titleCls}`}>
                     <input
+                      ref={titleRef}
                       className="w-full bg-transparent text-[27px] font-bold leading-[1.3] tracking-tight text-[var(--ink)] outline-none placeholder:text-[var(--ink-faint)]"
                       value={title === UNTITLED_DOC ? t(UNTITLED_DOC) : title}
                       placeholder={t(UNTITLED_DOC)}
@@ -431,6 +484,18 @@ export function ArticleReader({
                         // Record the original before clearing the placeholder: the cleared "" shouldn't be taken as "what it was called before renaming"
                         onTitleFocus();
                         if (title === UNTITLED_DOC) setTitle("");
+                      }}
+                      onKeyDown={(e) => {
+                        // Enter / ↓ in the title continue into the body, at its start. Not while an IME is composing: Enter there
+                        // commits the candidate (keyCode 229 covers Safari, which reports isComposing=false on the committing keydown)
+                        if (e.key !== "Enter" && e.key !== "ArrowDown") return;
+                        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                        if (e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
+                        const view = editorRef.current?.view();
+                        if (!view) return;
+                        e.preventDefault();
+                        view.focus();
+                        view.dispatch({ selection: { anchor: 0 }, scrollIntoView: true });
                       }}
                       onBlur={() => {
                         onTitleBlur();

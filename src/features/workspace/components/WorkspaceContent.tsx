@@ -118,6 +118,8 @@ export function WorkspaceContent({ ws }: { ws: Workspace }) {
           docs={library.docs ?? undefined}
           onOpenDoc={nav.openDoc}
           onCreateDoc={docActions.createDoc}
+          pinned={ws.pins.has(readingId)}
+          onTogglePin={() => ws.pins.toggle(readingId)}
         />
       ) : activeCat === ASSETS ? (
         // The image library is a full-width two-pane layout (grid + right detail panel): no centered narrow container, it manages its own scrolling

@@ -10,6 +10,11 @@ export type SaveState = "local" | "saving" | "saved" | "pending" | "error" | "lo
 
 export { DEFAULT_MARKDOWN } from "@/lib/welcomeDoc";
 
+/** 「正文字号」 of the writing surface: s / m / l (m = the original size) */
+export type DocFontSize = "s" | "m" | "l";
+/** 「页面宽度」 of the writing surface (standard = the original 760px column) */
+export type DocWidth = "narrow" | "standard" | "wide" | "full";
+
 interface SettingsSlice {
   themeId: string;
   /** Fixed constant, no setter: since v1 the code theme is locked to VS 2015 and no longer persisted (see migrate below) */
@@ -29,6 +34,9 @@ interface SettingsSlice {
   tuneFontSize: number;
   tuneLineHeight: number;
   tuneParaSpacing: number;
+  /** Writing surface only (the article editor), not the themed preview/export: see lib/editor/docLayout.ts */
+  docFontSize: DocFontSize;
+  docWidth: DocWidth;
 }
 
 interface EditorState extends SettingsSlice {
@@ -52,6 +60,8 @@ interface EditorState extends SettingsSlice {
   setCustomCss: (css: string) => void;
   setLinkFootnote: (v: boolean) => void;
   setSyncScroll: (v: boolean) => void;
+  setDocFontSize: (v: DocFontSize) => void;
+  setDocWidth: (v: DocWidth) => void;
   setSourceMode: (v: boolean) => void;
   setCssDialogOpen: (v: boolean) => void;
   setThemeStudio: (v: "closed" | "new" | string) => void;
@@ -179,6 +189,8 @@ export const useStore = create<EditorState>()(
       macCode: true,
       linkFootnote: true,
       syncScroll: true,
+      docFontSize: "m",
+      docWidth: "standard",
       sourceMode: false,
       splitRatio: 0.5,
       ...DEFAULT_TUNE,
@@ -200,6 +212,8 @@ export const useStore = create<EditorState>()(
       setCustomCss: (customCss) => set({ customCss }),
       setLinkFootnote: (linkFootnote) => set({ linkFootnote }),
       setSyncScroll: (syncScroll) => set({ syncScroll }),
+      setDocFontSize: (docFontSize) => set({ docFontSize }),
+      setDocWidth: (docWidth) => set({ docWidth }),
       setSourceMode: (sourceMode) => set({ sourceMode }),
       setCssDialogOpen: (cssDialogOpen) => set({ cssDialogOpen }),
       setThemeStudio: (themeStudio) => set({ themeStudio }),
@@ -262,6 +276,8 @@ export const useStore = create<EditorState>()(
         customThemes: state.customThemes,
         linkFootnote: state.linkFootnote,
         syncScroll: state.syncScroll,
+        docFontSize: state.docFontSize,
+        docWidth: state.docWidth,
         sourceMode: state.sourceMode,
         splitRatio: state.splitRatio,
         tuneFontSize: state.tuneFontSize,

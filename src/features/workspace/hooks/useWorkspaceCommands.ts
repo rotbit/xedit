@@ -1,14 +1,16 @@
 "use client";
 
-// Global workspace commands (the first batch in the ⌘⇧P palette): new / navigate / sidebar.
+// Global workspace commands (the first batch in the ⌘⇧P palette): new / pin / navigate / sidebar / shortcuts / export.
 // A separate hook so Home doesn't keep piling up tables — it's already the home page's main assembly point.
 
+import { openShortcuts } from "@/components/ShortcutsDialog";
 import { useRegisterCommands } from "@/hooks/useRegisterCommands";
 import { useT } from "@/i18n/useT";
 import type { Command } from "@/lib/commandRegistry";
 import { listTemplates } from "@/lib/templates";
 import { UNTITLED_DOC } from "@/lib/docDefaults";
 import { ALL, TODAY, TRASH } from "../constants";
+import { exportAllDocs } from "../lib/exportAll";
 import type { Workspace } from "./useWorkspace";
 
 interface Params {
@@ -19,7 +21,8 @@ interface Params {
 }
 
 export function useWorkspaceCommands({ ws, enabled, onQuickSwitch }: Params) {
-  const { nav, prefs, docActions, library } = ws;
+  const { nav, prefs, docActions, library, pins } = ws;
+
   // The command table registers once per deps and then stays put: t changes reference with the locale, so it's in deps to re-register everything after a language switch
   const t = useT();
 
@@ -45,6 +48,22 @@ export function useWorkspaceCommands({ ws, enabled, onQuickSwitch }: Params) {
           group: t("文章"),
           label: t("打开今日笔记"),
           run: () => docActions.openDailyNote(),
+        },
+        {
+          id: "doc.pin",
+          group: t("文章"),
+          label: t("置顶 / 取消置顶当前文章"),
+          // Only while a doc is open (via `when`, so the table stays static and the palette order doesn't shuffle per doc)
+          when: () => !!nav.readingId,
+          run: () => {
+            if (nav.readingId) pins.toggle(nav.readingId);
+          },
+        },
+        {
+          id: "workspace.exportAll",
+          group: t("文章"),
+          label: t("导出全部文章"),
+          run: () => void exportAllDocs(library.allDocs),
         },
         {
           id: "workspace.switch",
@@ -76,6 +95,12 @@ export function useWorkspaceCommands({ ws, enabled, onQuickSwitch }: Params) {
           group: t("视图"),
           label: t("折叠 / 展开侧栏"),
           run: prefs.toggleSidebar,
+        },
+        {
+          id: "view.shortcuts",
+          group: t("视图"),
+          label: t("查看快捷键"),
+          run: openShortcuts,
         },
         ...templateCmds,
       ]

@@ -27,7 +27,7 @@ import {
 } from "./docStore";
 import { getBrowserBackend } from "./localBackend";
 import { isSyncHeld } from "./mirrorOwner";
-import { isLocalId } from "./localDocs";
+import { isLocalId, notifyDocIdChanged } from "./localDocs";
 import { getSessionEpoch, isCurrentEpoch } from "./sessionEpoch";
 import { pullDayLog, pushDayLog } from "./todos/dayLogSync";
 import { toast } from "@/components/Toast";
@@ -263,6 +263,8 @@ async function drainLocalDocs(): Promise<number> {
         }
       }
       browser.deleteDoc(meta.id);
+      // The open doc, its ?doc= URL and pins still point at the local id: tell them where it went
+      notifyDocIdChanged(meta.id, doc.id);
       uploaded++;
     } catch {
       break;

@@ -13,6 +13,7 @@ import {
 import { getActiveVault } from "@/lib/localBackend/vaultSession";
 import { getDocContent } from "@/lib/docContent";
 import { saveMirrorLocal, removeMirrorDoc, applyServerDoc } from "@/lib/docStore";
+import { requestTitleFocus } from "@/lib/editor/titleFocus";
 import { syncNow } from "@/lib/sync";
 import { applyTemplate, defaultTitleFromTemplate, isTemplateCategory } from "@/lib/templates";
 import { UNTITLED_DOC } from "@/lib/docDefaults";
@@ -78,12 +79,14 @@ export function useDocActions({ auth, library, nav }: Params) {
     cat: string,
     relist: () => DocMeta[],
     title?: string,
-    content?: string
+    content?: string,
+    focusTitle = false
   ) => {
     try {
       const doc = createLocalDoc({ category: cat, title, content });
       logEvent({ kind: "create", docId: doc.id, title: doc.title });
       setDocs(relist());
+      if (focusTitle) requestTitleFocus(doc.id);
       nav.openDoc(doc.id);
     } catch {
       toast(t("新建失败：浏览器存储空间不足"), "error");
@@ -95,8 +98,11 @@ export function useDocActions({ auth, library, nav }: Params) {
     const cat = category ?? (isVirtualCat(nav.activeCat) ? UNCATEGORIZED : nav.activeCat);
     const title = init?.title?.trim() || UNTITLED_DOC;
     const content = init?.content ?? "";
-    if (localMode) return createDocLocally(cat, listLocalDocs, title, content);
-    if (!online) return createDocLocally(cat, mergedCloudList, title, content);
+    // A blank doc (UI 「新建文章」 everywhere, ?new=1) opens with the caret in the title so it gets named instead of piling up as
+    // 「未命名文章」; anything created with a title or body (wikilink target, template, daily note, guide) keeps the caret in the body
+    const blank = !init?.title?.trim() && !content;
+    if (localMode) return createDocLocally(cat, listLocalDocs, title, content, blank);
+    if (!online) return createDocLocally(cat, mergedCloudList, title, content, blank);
 
     setCreating(true);
     try {
@@ -110,6 +116,8 @@ export function useDocActions({ auth, library, nav }: Params) {
       applyServerDoc(doc); // New docs go into the mirror right away, available to the editor and offline at any time
       logEvent({ kind: "create", docId: doc.id, title: doc.title });
       setDocs(mergedCloudList());
+      // The server returns the final id (no temp id on this path), so the request matches what the reader loads
+      if (blank) requestTitleFocus(doc.id);
       nav.openDoc(doc.id);
       setCreating(false);
     } catch {

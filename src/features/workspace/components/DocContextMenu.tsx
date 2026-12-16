@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { createPortal } from "react-dom";
-import { BookUp, PenLine, TextCursorInput, Trash2, FolderInput, FolderPlus } from "lucide-react";
+import { BookUp, PenLine, Pin, PinOff, TextCursorInput, Trash2, FolderInput, FolderPlus } from "lucide-react";
 import { askCategoryPick } from "@/components/CategoryPickDialog";
 import { useEscape } from "@/hooks/useEscape";
 import { UNTITLED_DOC } from "@/lib/docDefaults";
@@ -22,7 +22,7 @@ import type { Workspace } from "../hooks/useWorkspace";
  * Trash rows don't open this menu (no right-click or 「⋯」), so looking it up in library.docs is enough.
  */
 export function DocContextMenu({ ws }: { ws: Workspace }) {
-  const { menus, nav, library, docActions, auth } = ws;
+  const { menus, nav, library, docActions, auth, pins } = ws;
   const anchor = menus.docMenu;
   const panelRef = useRef<HTMLDivElement | null>(null);
   const t = useT();
@@ -63,6 +63,14 @@ export function DocContextMenu({ ws }: { ws: Workspace }) {
       <button className={menuItemCls} onClick={run(() => nav.openDoc(doc.id))}>
         <PenLine size={14} className="text-[var(--ink-faint)]" />
         {t("编辑")}
+      </button>
+      <button className={menuItemCls} onClick={run(() => pins.toggle(doc.id))}>
+        {pins.has(doc.id) ? (
+          <PinOff size={14} className="text-[var(--ink-faint)]" />
+        ) : (
+          <Pin size={14} className="text-[var(--ink-faint)]" />
+        )}
+        {pins.has(doc.id) ? t("取消置顶") : t("置顶到侧栏")}
       </button>
       <button className={menuItemCls} onClick={run(() => void docActions.renameDoc(doc))}>
         <TextCursorInput size={14} className="text-[var(--ink-faint)]" />
